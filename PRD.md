@@ -142,3 +142,65 @@ Database Anda sudah sangat solid. Berikut adalah catatan integrasi untuk Supabas
 - Menu Pencapaian Anak
 
 dibuat menggunakan next.js, supabase untuk DB dan ui.shadcn untuk tampilannya. buatkan PRD lengkap dan detail
+
+---
+
+## 10. User stories & acceptance criteria (ringkas)
+
+### Lembaga (yayasan)
+- **US-L1:** Sebagai admin lembaga, saya ingin melihat ringkasan jumlah sekolah, guru, dan murid agar memantau skala operasi.
+  - *AC:* Dashboard menampilkan angka agregat untuk semua `sekolah` di `lembaga_id` saya; tanpa data dari lembaga lain.
+- **US-L2:** Sebagai admin lembaga, saya ingin CRUD unit sekolah.
+  - *AC:* Bisa tambah/edit/hapus baris `sekolah` dengan `lembaga_id` yang benar; RLS mencegah akses lintas lembaga.
+- **US-L3:** Sebagai admin lembaga, saya ingin menetapkan admin sekolah dari pengguna yang sudah terdaftar.
+  - *AC:* Dengan UUID pengguna dari Supabase Auth, profil diperbarui ke `role = admin_sekolah`, `sekolah_id` dan `lembaga_id` terisi benar.
+- **US-L4:** Sebagai admin lembaga, saya ingin membaca kritik/saran orang tua.
+  - *AC:* Daftar masukan untuk sekolah di bawah naungan saya dan yang ditujukan ke `lembaga_id` saya.
+
+### Admin sekolah
+- **US-A1:** Mengelola data anak, memetakan orang tua (`anak_orang_tua`), mengelola pengajar, sarana, menu, kegiatan, matrikulasi, cashflow.
+  - *AC:* Semua operasi terikat `sekolah_id` admin; unggah file menuju bucket `paud-assets` pada path yang disepakati.
+
+### Pengajar
+- **US-G1:** Melihat jadwal kegiatan dan matrikulasi (baca).
+- **US-G2:** Mencatat pencapaian anak dengan opsi foto.
+  - *AC:* Baris `pencapaian` tersimpan; `pengajar_id` terisi jika akun dihubungkan ke baris `pengajar`.
+
+### Orang tua
+- **US-O1:** Melihat kegiatan (termasuk sorotan hari ini), matrikulasi, pencapaian anak, menu hari ini, mengirim kritik/saran.
+  - *AC:* Hanya data anak yang terhubung melalui `anak_orang_tua` dan sekolah terkait.
+
+## 11. Matriks izin (ringkas)
+
+| Entitas | lembaga_admin | admin_sekolah | pengajar | orang_tua |
+| :--- | :---: | :---: | :---: | :---: |
+| lembaga (milik sendiri) | CRUD | R | R | R (via sekolah anak) |
+| sekolah (di bawah lembaga) | CRUD | R/U terbatas pada cabang | R cabang | R cabang anak |
+| anak | R agregat | CRUD | R | R (anak sendiri) |
+| pengajar | R agregat | CRUD | R rekan | — |
+| sarana, menu, kegiatan, matrikulasi | R via sekolah | CRUD | R | R (sekolah anak) |
+| pencapaian | R via anak | C/R/U/D | C/R/U/D | R (anak sendiri) |
+| cashflow | R via sekolah | CRUD | — | — |
+| kritik_saran | R | R/U status (sekolah sendiri) | — | C, R (milik sendiri) |
+
+Detail teknis diimplementasikan lewat **RLS** pada PostgreSQL (sumber kebenaran), middleware Next.js hanya membantu pengalaman navigasi.
+
+## 12. Non-functional requirements (NFR)
+
+- **Keamanan:** Autentikasi Supabase; tidak menyimpan secret di client; bucket storage dengan kebijakan akses terkontrol (publik baca untuk MVP pada bucket `paud-assets` — sesuaikan untuk produksi).
+- **Privasi anak:** Akses data anak dan pencapaian dibatasi per keluarga dan staf sekolah yang berwenang menurut RLS.
+- **Ketersediaan:** Bergantung pada SLA Supabase dan hosting Next.js.
+- **Backup:** Gunakan backup otomatis Supabase; dokumentasikan jadwal restore untuk produksi.
+- **I18n & locale:** UI berbahasa Indonesia; format tanggal/angka `id-ID` di mana relevan.
+
+## 13. Implementasi repositori (referensi)
+
+- **Migrasi SQL:** `supabase/migrations/20250327120000_initial_schema.sql` — jalankan di Supabase SQL Editor.
+- **Seed contoh:** `supabase/seed.sql` (komentar) — sesuaikan UUID pengguna.
+- **Aplikasi web:** Next.js App Router, shadcn/ui, TanStack Query, React Hook Form + Zod, Supabase SSR.
+- **Variabel lingkungan:** salin `.env.local.example` ke `.env.local` dan isi `NEXT_PUBLIC_SUPABASE_URL` serta `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` (atau `NEXT_PUBLIC_SUPABASE_ANON_KEY` — nilainya sama).
+
+## 14. Rilis fase
+
+- **MVP (saat ini):** Auth, peran, CRUD inti per modul, pencapaian dengan unggahan foto, cashflow dengan bukti, kritik/saran.
+- **Fase 2 (opsional):** Notifikasi push/email, undangan admin berbasis email tanpa paste UUID, laporan PDF, multi-bahasa, audit log admin.
